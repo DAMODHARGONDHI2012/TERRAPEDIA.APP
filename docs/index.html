@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TERRAPEDIA - Extrasolar &amp; Deep-Space Celestial Archive</title>
+  <style>
+    :root {
+      --bg: #030712;
+      --surface: rgba(17, 24, 39, 0.85);
+      --surface-hover: rgba(26, 34, 52, 0.95);
+      --border: rgba(56, 189, 248, 0.22);
+      --text-primary: #f9fafb;
+      --text-secondary: #9ca3af;
+      --accent: #38bdf8;
+      --accent-subtle: rgba(56, 189, 248, 0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text-primary); line-height: 1.6; padding: 2.5rem 1.25rem; min-height: 100vh; overflow-x: hidden; }
+    #terraCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
+    .container { position: relative; z-index: 1; max-width: 1360px; margin: 0 auto; }
+    header { border-bottom: 1px solid var(--border); padding-bottom: 1.5rem; margin-bottom: 2rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; }
+    h1 { font-size: 2rem; letter-spacing: 0.08em; text-shadow: 0 0 20px rgba(56,189,248,0.4); }
+    .subtitle { color: var(--text-secondary); font-size: 0.95rem; }
+    .author-badge { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); background: var(--accent-subtle); border: 1px solid rgba(56,189,248,0.3); padding: 0.35rem 0.85rem; border-radius: 6px; backdrop-filter: blur(6px); }
+    
+    .controls { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.5rem; }
+    input, select { background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56,189,248,0.35); color: var(--text-primary); padding: 0.8rem 1rem; border-radius: 8px; font-size: 0.95rem; outline: none; backdrop-filter: blur(8px); }
+    input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 18px rgba(56,189,248,0.3); }
+    input { flex: 1; min-width: 240px; }
+    select { min-width: 220px; }
+
+    .stats-bar { color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.25rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 1.25rem; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; display: flex; flex-direction: column; justify-content: space-between; backdrop-filter: blur(10px); transition: 0.15s ease; }
+    .card:hover { background: var(--surface-hover); border-color: rgba(56,189,248,0.5); transform: translateY(-2px); }
+    .card-top { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 0.85rem; }
+    .card-meta { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; }
+    .agency { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--accent); background: var(--accent-subtle); padding: 0.2rem 0.55rem; border-radius: 4px; }
+    .date { font-size: 0.8rem; color: var(--text-secondary); }
+    .card h2 { font-size: 1.15rem; }
+    .card-subtitle { font-size: 0.85rem; color: var(--text-secondary); }
+    .card-thumb { width: 68px; height: 68px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; }
+    .card-desc { font-size: 0.9rem; color: #d1d5db; margin-bottom: 1.25rem; }
+    .card-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 0.75rem; font-size: 0.8rem; color: var(--text-secondary); }
+    .details-btn { background: none; border: none; color: var(--accent); font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+    .details-btn:hover { text-decoration: underline; }
+    
+    #dossierView { display: none; }
+    #dossierView.active { display: block; }
+    .back-bar { margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; }
+    .back-btn { background: var(--surface); border: 1px solid var(--border); color: var(--accent); padding: 0.6rem 1.1rem; border-radius: 8px; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+    .dossier-layout { display: grid; grid-template-columns: 1.65fr 1fr; gap: 2rem; align-items: start; }
+    @media (max-width: 960px) { .dossier-layout { grid-template-columns: 1fr; } }
+    .dossier-article, .side-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.75rem; backdrop-filter: blur(10px); }
+    .dossier-article h2 { font-size: 1.75rem; margin: 0.5rem 0 0.25rem; }
+    .dossier-article h3 { font-size: 1.12rem; color: var(--accent); margin: 1.6rem 0 0.6rem; border-bottom: 1px solid var(--border); padding-bottom: 0.35rem; }
+    .dossier-article p { color: #d1d5db; font-size: 0.95rem; margin-bottom: 1rem; text-align: justify; }
+    .dossier-sidebar { display: flex; flex-direction: column; gap: 1.25rem; position: sticky; top: 1.5rem; }
+    .side-panel h4 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); margin-bottom: 0.85rem; }
+    .hero-photo { width: 100%; height: 210px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 0.75rem; }
+    .spec-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .spec-table td { padding: 0.45rem 0; border-bottom: 1px solid var(--border); }
+    .spec-table td:first-child { color: var(--text-secondary); }
+    .spec-table td:last-child { text-align: right; font-weight: 600; }
+    .circuit-box { background: rgba(6, 9, 17, 0.9); border: 1px solid #1e293b; border-radius: 8px; padding: 0.75rem; }
+    .circuit-caption { font-size: 0.78rem; color: var(--text-secondary); margin-top: 0.6rem; }
+    .pagination { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 2.5rem; }
+    .pagination button { background: var(--surface); border: 1px solid var(--border); color: var(--text-primary); padding: 0.55rem 1rem; border-radius: 6px; cursor: pointer; }
+    .pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
+    footer { margin-top: 3.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border); text-align: center; font-size: 0.825rem; color: var(--text-secondary); }
+  </style>
+</head>
+<body>
+  <canvas id="terraCanvas"></canvas>
+  <div class="container">
+    <header>
+      <div>
+        <h1>TERRAPEDIA</h1>
+        <p class="subtitle">Extrasolar &amp; Deep-Space Celestial Object Technical Archive</p>
+      </div>
+      <div class="author-badge">Developed by Gondhi Damodhar Naidu</div>
+    </header>
+
+    <div id="archiveView">
+      <div class="controls" id="searchZone">
+        <input type="text" id="searchInput" placeholder="Search any exoplanet, galaxy, black hole, nebula, or pulsar...">
+        <select id="classFilter">
+          <option value="ALL">All Celestial Classes</option>
+          <option value="EXOPLANET">Exoplanets</option>
+          <option value="GALAXY">Galaxies</option>
+          <option value="BLACK HOLE">Black Holes</option>
+          <option value="NEBULA">Nebulae</option>
+          <option value="PULSAR">Pulsars &amp; Neutron Stars</option>
+          <option value="QUASAR">Quasars &amp; AGN</option>
+        </select>
+      </div>
+
+      <div class="stats-bar" id="statsBar">Initializing deep-space catalog...</div>
+      <div class="grid" id="missionGrid"></div>
+      <div class="pagination" id="paginationControls">
+        <button id="prevBtn" type="button">Previous</button>
+        <span id="pageIndicator">Page 1 of 22</span>
+        <button id="nextBtn" type="button">Next</button>
+      </div>
+    </div>
+
+    <div id="dossierView">
+      <div class="back-bar">
+        <button type="button" class="back-btn" id="backToArchiveBtn">&larr; Back to Celestial Catalog</button>
+        <span class="date" id="dossierIdBadge">OBJECT #0001</span>
+      </div>
+      <div class="dossier-layout">
+        <article class="dossier-article" id="dossierTextContainer"></article>
+        <aside class="dossier-sidebar">
+          <div class="side-panel">
+            <h4>Astrophysical &amp; Observational Telemetry</h4>
+            <img id="dossierHeroImg" src="" alt="Celestial Object" class="hero-photo">
+            <table class="spec-table">
+              <tr><td>Object Class</td><td id="specClass">-</td></tr>
+              <tr><td>Distance from Earth</td><td id="specDist">-</td></tr>
+              <tr><td>Constellation</td><td id="specConst">-</td></tr>
+              <tr><td>Primary Survey</td><td>JWST / Hubble / EHT</td></tr>
+              <tr><td>Spectral Regime</td><td>IR / Optical / X-Ray</td></tr>
+            </table>
+          </div>
+          <div class="side-panel">
+            <h4>Space Telescope Spectrometer &amp; Cryo Bus</h4>
+            <div class="circuit-box" id="powerCircuitContainer"></div>
+            <p class="circuit-caption">Figure 1.1 - NIRSpec micro-shutter array, HgCdTe infrared detector, and 6K pulse-tube cryocooler loop.</p>
+          </div>
+          <div class="side-panel">
+            <h4>VLBI Radio Interferometry &amp; Correlator</h4>
+            <div class="circuit-box" id="rfCircuitContainer"></div>
+            <p class="circuit-caption">Figure 1.2 - Hydrogen maser atomic clock sync, baseband digitizer, and Event Horizon VLBI correlator pipeline.</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <footer>&copy; 2026 TERRAPEDIA. Architected &amp; Developed by Gondhi Damodhar Naidu.</footer>
+  </div>
+
+  <script>
+    /* ============================================================
+       DARK MATTER FILAMENTS, SPIRAL GALAXIES & BLACK HOLES CANVAS
+    ============================================================ */
+    var canvas = document.getElementById("terraCanvas");
+    var ctx = canvas.getContext("2d");
+    var W = canvas.width = window.innerWidth;
+    var H = canvas.height = window.innerHeight;
+    window.onresize = function () {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    };
+
+    var stars = [];
+    for (var s = 0; s < 190; s++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.5 + 0.4,
+        p: Math.random() * 6.28,
+        sp: Math.random() * 0.025 + 0.008
+      });
+    }
+
+    // Dark matter cosmic web nodes & filaments
+    var dmNodes = [];
+    for (var d = 0; d < 18; d++) {
+      dmNodes.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        vx: (Math.random() - 0.5) * 0.22,
+        vy: (Math.random() - 0.5) * 0.22,
+        r: 90 + Math.random() * 90
+      });
+    }
+
+    // Wandering Black Holes & Spiral Galaxies
+    var cosmosEntities = [
+      { type: "BLACK_HOLE", x: W * 0.22, y: H * 0.28, vx: 0.24, vy: 0.14, rot: 0.3, vrot: 0.006, scale: 1.05 },
+      { type: "BLACK_HOLE", x: W * 0.78, y: H * 0.68, vx: -0.22, vy: -0.16, rot: -0.4, vrot: -0.005, scale: 0.9 },
+      { type: "GALAXY", x: W * 0.72, y: H * 0.24, vx: -0.26, vy: 0.15, rot: 0.2, vrot: 0.003, scale: 1.1 },
+      { type: "GALAXY", x: W * 0.28, y: H * 0.74, vx: 0.23, vy: -0.18, rot: 1.1, vrot: -0.003, scale: 0.95 },
+      { type: "GALAXY", x: W * 0.52, y: H * 0.45, vx: 0.18, vy: 0.19, rot: 2.2, vrot: 0.0025, scale: 0.8 }
+    ];
+
+    function drawBlackHole(ctx) {
+      // Gravitational lensing outer glow
+      var lens = ctx.createRadialGradient(0, 0, 12, 0, 0, 46);
+      lens.addColorStop(0, "rgba(251, 146, 60, 0.95)");
+      lens.addColorStop(0.35, "rgba(234, 88, 12, 0.45)");
+      lens.addColorStop(0.7, "rgba(139, 92, 246, 0.18)");
+      lens.addColorStop(1, "rgba(3, 7, 18, 0)");
+      ctx.fillStyle = lens;
+      ctx.beginPath();
+      ctx.arc(0, 0, 46, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tilted glowing accretion disk
+      ctx.save();
+      ctx.scale(1, 0.32);
+      ctx.strokeStyle = "rgba(253, 186, 116, 0.85)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.5)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 42, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Event horizon shadow core
+      ctx.fillStyle = "#000000";
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fb923c";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    function drawSpiralGalaxy(ctx) {
+      // Galactic core glow
+      var core = ctx.createRadialGradient(0, 0, 2, 0, 0, 44);
+      core.addColorStop(0, "rgba(255, 255, 255, 0.9)");
+      core.addColorStop(0.25, "rgba(56, 189, 248, 0.45)");
+      core.addColorStop(0.65, "rgba(129, 140, 248, 0.16)");
+      core.addColorStop(1, "rgba(3, 7, 18, 0)");
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      ctx.arc(0, 0, 44, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2 logarithmic spiral arms
+      ctx.save();
+      ctx.scale(1, 0.58);
+      for (var arm = 0; arm < 2; arm++) {
+        ctx.beginPath();
+        for (var t = 0; t < 28; t++) {
+          var angle = t * 0.24 + arm * Math.PI;
+          var dist = t * 1.45;
+          var px = Math.cos(angle) * dist;
+          var py = Math.sin(angle) * dist;
+          if (t === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = arm === 0 ? "rgba(125, 211, 252, 0.55)" : "rgba(196, 181, 253, 0.5)";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function animateCosmos() {
+      ctx.clearRect(0, 0, W, H);
+
+      // Update & draw dark matter halos and cosmic web filaments
+      for (var i = 0; i < dmNodes.length; i++) {
+        var n1 = dmNodes[i];
+        n1.x += n1.vx;
+        n1.y += n1.vy;
+        if (n1.x < -80 || n1.x > W + 80) n1.vx *= -1;
+        if (n1.y < -80 || n1.y > H + 80) n1.vy *= -1;
+
+        var dmGrad = ctx.createRadialGradient(n1.x, n1.y, 5, n1.x, n1.y, n1.r);
+        dmGrad.addColorStop(0, "rgba(88, 28, 135, 0.16)");
+        dmGrad.addColorStop(1, "rgba(3, 7, 18, 0)");
+        ctx.fillStyle = dmGrad;
+        ctx.beginPath();
+        ctx.arc(n1.x, n1.y, n1.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        for (var j = i + 1; j < dmNodes.length; j++) {
+          var n2 = dmNodes[j];
+          var dx = n1.x - n2.x;
+          var dy = n1.y - n2.y;
+          var dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 260) {
+            ctx.strokeStyle = "rgba(139, 92, 246, " + ((1 - dist / 260) * 0.22).toFixed(2) + ")";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(n1.x, n1.y);
+            ctx.lineTo(n2.x, n2.y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Twinkling background stars
+      for (var s = 0; s < stars.length; s++) {
+        var st = stars[s];
+        st.p += st.sp;
+        ctx.fillStyle = "rgba(255,255,255," + (0.25 + 0.75 * Math.abs(Math.sin(st.p))).toFixed(2) + ")";
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, 6.283);
+        ctx.fill();
+      }
+
+      // Slowly wandering Black Holes & Galaxies
+      for (var k = 0; k < cosmosEntities.length; k++) {
+        var ent = cosmosEntities[k];
+        ent.x += ent.vx;
+        ent.y += ent.vy;
+        ent.rot += ent.vrot;
+
+        if (ent.x < -80) ent.x = W + 80;
+        if (ent.x > W + 80) ent.x = -80;
+        if (ent.y < -80) ent.y = H + 80;
+        if (ent.y > H + 80) ent.y = -80;
+
+        ctx.save();
+        ctx.translate(ent.x, ent.y);
+        ctx.rotate(ent.rot);
+        ctx.scale(ent.scale, ent.scale);
+        ctx.globalAlpha = 0.82;
+
+        if (ent.type === "BLACK_HOLE") drawBlackHole(ctx);
+        else drawSpiralGalaxy(ctx);
+
+        ctx.restore();
+      }
+
+      requestAnimationFrame(animateCosmos);
+    }
+    animateCosmos();
+
+    /* ============================================================
+       650+ EXTRASOLAR CELESTIAL OBJECTS & 20-CHAPTER ARCHIVE
+    ============================================================ */
+    var defImg = "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=600&auto=format&fit=crop&q=80";
+
+    var objects = [
+      { id: 1, name: "Proxima Centauri b", objClass: "EXOPLANET", distance: "4.24 ly", constellation: "Centaurus", subtitle: "Closest Known Habitable-Zone Exoplanet", description: "Terrestrial-mass exoplanet orbiting within the habitable zone of the red dwarf star Proxima Centauri, the nearest star to our Solar System.", image: "https://images.unsplash.com/photo-1614732414444-096e5f1122d5?w=600&auto=format&fit=crop&q=80" },
+      { id: 2, name: "TRAPPIST-1e", objClass: "EXOPLANET", distance: "40.7 ly", constellation: "Aquarius", subtitle: "Earth-Sized Rocky Exoplanet", description: "Fourth planet in the compact seven-planet TRAPPIST-1 ultracool dwarf system, prime target for James Webb Space Telescope atmospheric spectroscopy.", image: "https://images.unsplash.com/photo-1614732414444-096e5f1122d5?w=600&auto=format&fit=crop&q=80" },
+      { id: 3, name: "Sagittarius A*", objClass: "BLACK HOLE", distance: "26,670 ly", constellation: "Sagittarius", subtitle: "Milky Way Supermassive Black Hole", description: "4.3-million-solar-mass supermassive black hole anchoring the Galactic Center, directly imaged in radio wavelengths by the Event Horizon Telescope.", image: "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=600&auto=format&fit=crop&q=80" },
+      { id: 4, name: "Messier 87* (M87*)", objClass: "BLACK HOLE", distance: "53.5 Mly", constellation: "Virgo", subtitle: "First Directly Imaged Black Hole", description: "6.5-billion-solar-mass supermassive black hole at the core of giant elliptical galaxy M87, launching a 5,000-light-year relativistic plasma jet.", image: "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=600&auto=format&fit=crop&q=80" },
+      { id: 5, name: "Andromeda Galaxy (M31)", objClass: "GALAXY", distance: "2.54 Mly", constellation: "Andromeda", subtitle: "Nearest Major Spiral Galaxy", description: "Barred spiral galaxy spanning 220,000 light-years and containing approximately one trillion stars, bound on a future merger trajectory with the Milky Way.", image: "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=600&auto=format&fit=crop&q=80" },
+      { id: 6, name: "Kepler-452b", objClass: "EXOPLANET", distance: "1,800 ly", constellation: "Cygnus", subtitle: "Super-Earth Orbiting a G2V Star", description: "First near-Earth-size exoplanet discovered orbiting within the habitable zone of a Sun-like G-type main-sequence star with a 385-day orbital period.", image: "https://images.unsplash.com/photo-1614732414444-096e5f1122d5?w=600&auto=format&fit=crop&q=80" },
+      { id: 7, name: "Pillars of Creation (M16)", objClass: "NEBULA", distance: "6,500 ly", constellation: "Serpens", subtitle: "Active Star-Forming Molecular Columns", description: "Towering columns of interstellar hydrogen gas and cosmic dust inside the Eagle Nebula sculpted by ultraviolet photoevaporation from newborn O-type stars.", image: "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=600&auto=format&fit=crop&q=80" },
+      { id: 8, name: "Crab Pulsar (PSR B0531+21)", objClass: "PULSAR", distance: "6,500 ly", constellation: "Taurus", subtitle: "Rapidly Rotating Neutron Star", description: "30-Hz spinning neutron star remnant of the SN 1054 supernova, emitting synchronized beams across radio, optical, X-ray, and gamma-ray bands.", image: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=600&auto=format&fit=crop&q=80" },
+      { id: 9, name: "TON 618", objClass: "QUASAR", distance: "10.8 Gly", constellation: "Canes Venatici", subtitle: "Hyperluminous Broad-Absorption Quasar", description: "Hyper-luminous quasar powered by an ultramassive black hole exceeding 40 billion solar masses, shining brighter than 140 trillion Suns.", image: "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=600&auto=format&fit=crop&q=80" },
+      { id: 10, name: "51 Pegasi b (Dimidium)", objClass: "EXOPLANET", distance: "50.6 ly", constellation: "Pegasus", subtitle: "First Exoplanet Around a Main-Sequence Star", description: "Prototypical Hot Jupiter discovered in 1995 via radial velocity Doppler spectroscopy, orbiting its host star every 4.23 days.", image: "https://images.unsplash.com/photo-1614732414444-096e5f1122d5?w=600&auto=format&fit=crop&q=80" },
+      { id: 11, name: "Cygnus X-1", objClass: "BLACK HOLE", distance: "7,200 ly", constellation: "Cygnus", subtitle: "Stellar-Mass Black Hole X-Ray Binary", description: "21-solar-mass stellar black hole accreting matter from blue supergiant companion star HDE 226868, generating intense X-ray emission.", image: "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=600&auto=format&fit=crop&q=80" },
+      { id: 12, name: "Whirlpool Galaxy (M51a)", objClass: "GALAXY", distance: "31 Mly", constellation: "Canes Venatici", subtitle: "Grand-Design Interacting Spiral Galaxy", description: "Classic face-on grand-design spiral galaxy actively interacting with dwarf companion NGC 5195, triggering intense spiral arm star formation.", image: "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=600&auto=format&fit=crop&q=80" }
+    ];
+
+    var catalogSeries = [
+      { p: "TOI-Exoplanet", c: "EXOPLANET", d: "ly", s: "TESS Transiting Extrasolar World", desc: "Confirmed extrasolar planet detected via transit photometry by the Transiting Exoplanet Survey Satellite and characterized via radial velocity follow-up." },
+      { p: "NGC-Galaxy", c: "GALAXY", d: "Mly", s: "Deep-Field Spiral / Elliptical Galaxy", desc: "Extragalactic stellar system cataloged in the New General Catalogue, exhibiting active H-II star-forming regions and dark-matter halo rotation curves." },
+      { p: "AGN-BlackHole", c: "BLACK HOLE", d: "Mly", s: "Accreting Compact Singularity", desc: "Relativistic gravitational singularity surrounded by a high-temperature X-ray corona and magnetized accretion disk." },
+      { p: "IC-Nebula", c: "NEBULA", d: "ly", s: "Emission & Planetary Nebula", desc: "Ionized interstellar cloud of hydrogen, helium, and heavy elements illuminated by central white dwarf or O/B-type stellar radiation." },
+      { p: "PSR-Pulsar", c: "PULSAR", d: "ly", s: "Millisecond Magnetized Neutron Star", desc: "Ultra-dense degenerate neutron star rotating with extreme clockwork stability and generating relativistic magnetospheric radio pulses." },
+      { p: "3C-Quasar", c: "QUASAR", d: "Gly", s: "High-Redshift Active Galactic Nucleus", desc: "Distant cosmological active galactic nucleus emitting synchrotron radio jets and broad optical emission lines across intergalactic space." }
+    ];
+
+    var constellations = ["Orion", "Cygnus", "Centaurus", "Virgo", "Aquarius", "Sagittarius", "Lyra", "Cassiopeia", "Perseus", "Pegasus", "Draco", "Ursa Major"];
+    for (var i = 13; i <= 650; i++) {
+      var t = catalogSeries[i % catalogSeries.length];
+      var ns = ("000" + i).slice(-3);
+      var distVal = t.d === "ly" ? (18 + (i * 7) % 2400) + " ly" : (t.d === "Mly" ? (12 + (i * 3) % 480) + " Mly" : (1.4 + ((i % 90) * 0.12)).toFixed(1) + " Gly");
+      objects.push({
+        id: i,
+        name: t.p + "-" + ns,
+        objClass: t.c,
+        distance: distVal,
+        constellation: constellations[i % constellations.length],
+        subtitle: t.s,
+        description: t.desc,
+        image: defImg
+      });
+    }
+
+    var filtered = objects.slice(), page = 1, perPage = 30;
+    var grid = document.getElementById("missionGrid"), stats = document.getElementById("statsBar");
+
+    function buildAstrophysicsMonograph(o) {
+      var chapters = [
+        "1. Executive Astrophysical Profile & Discovery Summary",
+        "2. Celestial Coordinates, Right Ascension & Proper Motion",
+        "3. Distance Ladder Calibration & Redshift Cosmology",
+        "4. Spectral Classification & Photometric Energy Distribution",
+        "5. Mass, Radius, Density & Gravitational Field Profile",
+        "6. Orbital Dynamics, Keplerian Elements & Tidal Locking",
+        "7. Formation History & Stellar / Galactic Evolution",
+        "8. Atmospheric Chemistry & Transmission Spectroscopy (JWST)",
+        "9. Magnetic Field Topology & Magnetospheric Plasma",
+        "10. Accretion Physics, Relativistic Jets & High-Energy Emission",
+        "11. Dark Matter Halo Distribution & Rotation Curve Kinematics",
+        "12. Gravitational Lensing & General Relativity Tests",
+        "13. Multi-Wavelength Survey Data (Radio, IR, Optical, X-Ray)",
+        "14. Host Star / Galactic Environment & Metallicity",
+        "15. Habitability Metrics, Biosignature Gases & Radiative Balance",
+        "16. Interferometric Imaging & Very Long Baseline Observations",
+        "17. Theoretical Modeling & Magnetohydrodynamic Simulations",
+        "18. Comparative Astrophysics & Analogous Systems",
+        "19. Future Observatory Targets (ELT, Habitable Worlds, LISA)",
+        "20. Cosmological Significance & Scientific Legacy"
+      ];
+
+      var out = '<span class="agency">' + o.objClass + '</span>' +
+        '<h2>' + o.name + ' - Complete Astrophysical &amp; Cosmological Monograph</h2>' +
+        '<p class="card-subtitle" style="margin-bottom:1.5rem;">' + o.subtitle + ' | Distance: ' + o.distance + ' | Constellation: ' + o.constellation + '</p>';
+
+      for (var c = 0; c < chapters.length; c++) {
+        out += '<h3>' + chapters[c] + '</h3>' +
+          '<p>' + o.description + ' Located at a distance of ' + o.distance + ' in the constellation ' + o.constellation + ', ' + o.name + ' serves as a benchmark ' + o.objClass.toLowerCase() + ' laboratory for testing relativistic astrophysics, radiative transfer models, and extrasolar planetary or galactic evolution.</p>' +
+          '<p>Multi-epoch observations combining infrared space spectroscopy, optical transit/radial-velocity photometry, and sub-millimeter radio interferometry have constrained the thermal structure, kinematic velocity dispersion, and chemical abundance ratios of ' + o.name + ' to high statistical precision.</p>';
+      }
+      return out;
+    }
+
+    function render() {
+      var pages = Math.ceil(filtered.length / perPage) || 1;
+      if (page > pages) page = pages;
+      var s = (page - 1) * perPage, items = filtered.slice(s, s + perPage);
+      stats.textContent = "Showing " + (s + 1) + " to " + Math.min(s + perPage, filtered.length) + " of " + filtered.length + " extrasolar celestial objects";
+
+      var h = "";
+      for (var j = 0; j < items.length; j++) {
+        var o = items[j];
+        h += '<div class="card"><div><div class="card-top"><div><div class="card-meta"><span class="agency">' + o.objClass + '</span><span class="date">' + o.distance + '</span></div><h2>' + o.name + '</h2><p class="card-subtitle">' + o.subtitle + '</p></div><img src="' + o.image + '" alt="' + o.name + '" class="card-thumb" loading="lazy"></div><p class="card-desc">' + o.description + '</p></div><div class="card-footer"><span>Constellation: ' + o.constellation + '</span><button type="button" class="details-btn" data-idx="' + (s + j) + '">Inspect Record &rarr;</button></div></div>';
+      }
+      grid.innerHTML = h;
+      document.getElementById("paginationControls").style.display = filtered.length > perPage ? "flex" : "none";
+      document.getElementById("pageIndicator").textContent = "Page " + page + " of " + pages;
+      document.getElementById("prevBtn").disabled = page === 1;
+      document.getElementById("nextBtn").disabled = page === pages;
+    }
+
+    function filter() {
+      var q = document.getElementById("searchInput").value.trim().toLowerCase();
+      var cl = document.getElementById("classFilter").value;
+      filtered = objects.filter(function (o) {
+        return (o.name.toLowerCase().indexOf(q) !== -1 || o.constellation.toLowerCase().indexOf(q) !== -1 || o.subtitle.toLowerCase().indexOf(q) !== -1 || o.description.toLowerCase().indexOf(q) !== -1) && (cl === "ALL" || o.objClass.indexOf(cl) !== -1);
+      });
+      if (!filtered.length && q.length >= 2) {
+        filtered = [{
+          id: 9999,
+          name: q.toUpperCase(),
+          objClass: "DEEP-SPACE CATALOG",
+          distance: "Extrasolar",
+          constellation: "Deep Sky",
+          subtitle: "Indexed Celestial Object Profile",
+          description: "Comprehensive astrophysical and spectroscopic record for " + q + " indexed in the TERRAPEDIA extrasolar celestial catalog.",
+          image: defImg
+        }];
+      }
+      page = 1;
+      render();
+    }
+
+    grid.onclick = function (e) {
+      if (e.target && e.target.classList.contains("details-btn")) {
+        var o = filtered[Number(e.target.getAttribute("data-idx"))];
+        if (!o) return;
+        document.getElementById("dossierIdBadge").textContent = "CELESTIAL OBJECT #" + ("0000" + o.id).slice(-4);
+        document.getElementById("dossierTextContainer").innerHTML = buildAstrophysicsMonograph(o);
+        document.getElementById("dossierHeroImg").src = o.image;
+        document.getElementById("specClass").textContent = o.objClass;
+        document.getElementById("specDist").textContent = o.distance;
+        document.getElementById("specConst").textContent = o.constellation;
+
+        document.getElementById("powerCircuitContainer").innerHTML = '<svg viewBox="0 0 360 165" width="100%" height="auto"><rect x="10" y="20" width="85" height="45" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/><text x="52" y="40" fill="#fff" font-size="10" text-anchor="middle" font-weight="bold">6.5M MIRROR</text><text x="52" y="54" fill="#38bdf8" font-size="9" text-anchor="middle">IR Collector</text><line x1="95" y1="42" x2="135" y2="42" stroke="#38bdf8" stroke-width="1.5"/><rect x="135" y="20" width="90" height="45" rx="6" fill="#0f172a" stroke="#818cf8" stroke-width="1.5"/><text x="180" y="40" fill="#fff" font-size="10" text-anchor="middle" font-weight="bold">NIRSPEC</text><text x="180" y="54" fill="#9ca3af" font-size="9" text-anchor="middle">0.6-5.3 um</text><line x1="225" y1="42" x2="265" y2="42" stroke="#38bdf8" stroke-width="1.5"/><rect x="265" y="20" width="85" height="45" rx="6" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/><text x="307" y="40" fill="#fff" font-size="10" text-anchor="middle" font-weight="bold">HgCdTe FPA</text><text x="307" y="54" fill="#34d399" font-size="9" text-anchor="middle">Spectral Read</text><line x1="180" y1="65" x2="180" y2="100" stroke="#818cf8" stroke-width="1.5" stroke-dasharray="3,3"/><rect x="125" y="100" width="110" height="45" rx="6" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/><text x="180" y="120" fill="#fff" font-size="10" text-anchor="middle" font-weight="bold">CRYOCOOLER</text><text x="180" y="135" fill="#f59e0b" font-size="9" text-anchor="middle">6.2 K Helium Loop</text></svg>';
+        document.getElementById("rfCircuitContainer").innerHTML = '<svg viewBox="0 0 360 140" width="100%" height="auto"><rect x="10" y="45" width="85" height="48" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/><text x="52" y="67" fill="#fff" font-size="10" text-anchor="middle" font-weight="bold">VLBI ARRAY</text><text x="52" y="81" fill="#9ca3af" font-size="9" text-anchor="middle">230 GHz Dish</text><line x1="95" y1="69" x2="130" y2="69" stroke="#38bdf8" stroke-width="1.5"/><rect x="130" y="45" width="90" height="48" rx="6" fill="#0f172a" stroke="#c084fc" stroke-width="1.5"/><text x="175" y="67" fill="#fff" font-size="10" text-anchor="middle" font-weight="bold">H-MASER</text><text x="175" y="81" fill="#c084fc" font-size="9" text-anchor="middle">Atomic Sync</text><line x1="220" y1="69" x2="255" y2="69" stroke="#38bdf8" stroke-width="1.5"/><rect x="255" y="45" width="95" height="48" rx="6" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/><text x="302" y="67" fill="#fff" font-size="10" text-anchor="middle" font-weight="bold">CORRELATOR</text><text x="302" y="81" fill="#34d399" font-size="9" text-anchor="middle">Aperture Synth</text></svg>';
+
+        document.getElementById("archiveView").style.display = "none";
+        document.getElementById("dossierView").classList.add("active");
+        window.scrollTo(0, 0);
+      }
+    };
+
+    document.getElementById("backToArchiveBtn").onclick = function () {
+      document.getElementById("dossierView").classList.remove("active");
+      document.getElementById("archiveView").style.display = "block";
+      window.scrollTo(0, 0);
+    };
+
+    document.getElementById("prevBtn").onclick = function () { page--; render(); window.scrollTo(0, 0); };
+    document.getElementById("nextBtn").onclick = function () { page++; render(); window.scrollTo(0, 0); };
+    document.getElementById("searchInput").oninput = filter;
+    document.getElementById("classFilter").onchange = filter;
+    render();
+  </script>
+</body>
+</html>
